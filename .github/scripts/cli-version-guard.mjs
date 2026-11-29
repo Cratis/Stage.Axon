@@ -1,161 +1,138 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const CLI_PROPS = 'https://raw.githubusercontent.com/Cratis/cli/main/Directory.Packages.props';
+// Only these per-file siblings may share a guarded property, once in the exact binding form.
 const PAIRS = [
-    { packageName: 'Cratis.Stage.Contracts', property: 'StageVersion' },
-    { packageName: 'Cratis.Screenplay', property: 'ScreenplayVersion' }
+    { packageName: 'Cratis.Stage.Contracts', property: 'StageVersion', local: [], cli: ['Cratis.Stage.Rendering.Cratis'] },
+    { packageName: 'Cratis.Screenplay', property: 'ScreenplayVersion', local: ['Cratis.Screenplay.CanonicalCorpus'], cli: ['Cratis.Screenplay.CanonicalCorpus', 'Cratis.Screenplay.Mcp'] }
 ];
+const VERSION = /^([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$/;
 
-const MAX_NUMBER = 2147483647n;
+// This is a flat props format, not an MSBuild evaluator. Accept only unconditional groups
+// with single-line entries and literal package selectors; no imports, nesting or indirection.
+const PROJECT = /^(?:<\?xml version="1\.0" encoding="utf-8"\?>[ \t\r\n]*)?<Project(?: xmlns="http:\/\/schemas\.microsoft\.com\/developer\/msbuild\/2003")?>([\s\S]*)<\/Project>$/;
+const GROUP = /<(PropertyGroup|ItemGroup)>([\s\S]*?)<\/\1>/g;
+const PROPERTY = /^<([A-Za-z_][\w.-]*)(?: Condition="[^"<>&]*")?>[^<>&]*<\/\1>$/;
+const PACKAGE = /^<PackageVersion Include="[0-9A-Za-z_.-]+" Version="[^"<>&]*"(?: NoWarn="[0-9A-Za-z,; ]+")? \/>$/;
+const stripWhitespace = text => text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
 
-// Escapes everything outside printable ASCII so untrusted text cannot start a workflow command or forge log lines.
-export function safe(value, limit = 80) {
-    const text = String(value);
-    const clipped = text.length > limit ? `${text.slice(0, limit)}...` : text;
-    return clipped.replace(/[^\x20-\x7E]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+class GuardError extends Error {}
+
+function entries(text, side) {
+    const project = PROJECT.exec(stripWhitespace(text.replace(/^\uFEFF/, '').replace(/<!--(?:(?!--)[\s\S])*-->/g, '\n')));
+    if (!project || stripWhitespace(project[1].replace(GROUP, ''))) throw new GuardError(`${side}: unsupported props structure`);
+    return [...project[1].matchAll(GROUP)].flatMap(([, group, body]) => body.split(/\r\n?|\n/)
+        .map(stripWhitespace).filter(Boolean).map(line => ({ group, line })));
 }
 
-function parseVersion(version) {
-    const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(version);
-    if (!match) throw new Error(`Unparseable semver: ${safe(version)}`);
-    const core = match.slice(1, 4).map(BigInt);
-    const prerelease = match[4] ? match[4].split('.') : [];
-    // NuGet parses every numeric component as Int32 and rejects leading-zero numeric labels.
-    const outOfRange = core.some(number => number > MAX_NUMBER) || prerelease.some(part => /^\d+$/.test(part) && BigInt(part) > MAX_NUMBER);
-    if (outOfRange || prerelease.some(part => /^0\d+$/.test(part))) throw new Error(`Unparseable semver: ${safe(version)}`);
-    return { core, prerelease };
+function matchesBinding(line, id, property) {
+    // Only the package id is case-insensitive; the rest of the form is literal.
+    const match = /^<PackageVersion Include="([0-9A-Za-z_.-]+)" Version="\$\(([A-Za-z]+)\)" \/>$/.exec(line);
+    return match?.[1].toLowerCase() === id.toLowerCase() && match[2] === property;
 }
 
-// MSBuild property names and NuGet package ids are case-insensitive, so every match is too.
-function elements(text, name) {
-    return [...text.matchAll(new RegExp(`<${name}(?![\\w.-])[^>]*>`, 'gi'))];
-}
-
-export function readVersion(text, property) {
-    const openings = elements(text, property);
-    const match = new RegExp(`<${property}(?![\\w.-])[^>]*>([\\s\\S]*?)<\\/${property}\\s*>`, 'i').exec(text);
-    if (openings.length !== 1 || !match || openings[0][0].endsWith('/>')) throw new Error(`Expected exactly one ${property} element`);
-    const version = match[1].trim();
-    try {
-        parseVersion(version);
-    } catch (error) {
-        throw new Error(`${property}: ${error.message}`);
+function readPin(records, side, { packageName, property, [side]: siblings }) {
+    const ids = [packageName, ...siblings];
+    const names = [...ids, property].map(name => name.replaceAll('.', '\\.')).join('|');
+    const mention = new RegExp(`(?<![\\w.-])(?:${names})(?![\\w.-])`, 'i');
+    const mentions = records.filter(({ line }) => mention.test(line));
+    const fail = reason => { throw new GuardError(`${side} ${packageName} (${property}): ${reason}`); };
+    const definitions = mentions.filter(({ group }) => group === 'PropertyGroup');
+    if (definitions.length !== 1) fail('expected one version property');
+    const used = new Set();
+    for (const { line } of mentions.filter(({ group }) => group === 'ItemGroup')) {
+        const id = ids.find(candidate => matchesBinding(line, candidate, property));
+        if (!id || used.has(id)) fail('unsupported or duplicate binding');
+        used.add(id);
     }
-    return version;
+    if (!used.has(packageName)) fail('missing package binding');
+    return literalVersion(definitions[0].line, property, fail);
 }
 
-function order(left, right) {
-    if (left === right) return 0;
-    return left < right ? -1 : 1;
+function literalVersion(line, property, fail) {
+    const opening = `<${property} Condition="'$(${property})' == ''">`;
+    const closing = `</${property}>`;
+    if (!line.startsWith(opening) || !line.endsWith(closing)) fail('unsupported version property');
+    const text = line.slice(opening.length, -closing.length);
+    const match = VERSION.exec(text);
+    if (!match) fail('invalid version');
+    return { text, core: match.slice(1, 4).map(Number), prerelease: Boolean(match[4]) };
 }
 
-function compareIdentifier(left, right) {
-    const leftNumeric = /^\d+$/.test(left);
-    const rightNumeric = /^\d+$/.test(right);
-    if (leftNumeric && rightNumeric) return order(BigInt(left), BigInt(right));
-    if (leftNumeric !== rightNumeric) return leftNumeric ? -1 : 1;
-    return order(left.toUpperCase(), right.toUpperCase());
-}
-
-function compareParts(left, right, comparator) {
-    for (let index = 0; index < Math.max(left.length, right.length); index++) {
-        if (left[index] === undefined) return -1;
-        if (right[index] === undefined) return 1;
-        const result = comparator(left[index], right[index]);
-        if (result !== 0) return result;
+function readPins(text, side) {
+    const records = entries(text, side);
+    const pins = PAIRS.map(pair => readPin(records, side, pair));
+    if (records.some(({ group, line }) => !(group === 'PropertyGroup' ? PROPERTY : PACKAGE).test(line))) {
+        throw new GuardError(`${side}: unsupported props entry`);
     }
-    return 0;
+    return pins;
 }
 
-export function compareVersions(left, right) {
-    const local = parseVersion(left);
-    const cli = parseVersion(right);
-    const coreOrder = compareParts(local.core, cli.core, order);
-    if (coreOrder !== 0) return coreOrder;
-    if (local.prerelease.length === 0 && cli.prerelease.length > 0) return 1;
-    if (cli.prerelease.length === 0 && local.prerelease.length > 0) return -1;
-    return compareParts(local.prerelease, cli.prerelease, compareIdentifier);
-}
-
-function checkPackageProperty(text, pair, side) {
-    const packageName = pair.packageName.replaceAll('.', '\\.');
-    const packages = [...text.matchAll(new RegExp(`<PackageVersion(?![\\w.-])[^>]*\\b(?:Include|Update)\\s*=\\s*(["'])${packageName}\\1[^>]*>`, 'gi'))];
-    const versionAttribute = new RegExp(`\\bVersion\\s*=\\s*(["'])\\$\\(${pair.property}\\)\\1`, 'i');
-    if (packages.length !== 1 || !versionAttribute.test(packages[0][0]) || /\bVersionOverride\s*=/i.test(packages[0][0])) {
-        throw new Error(`${side} ${pair.packageName} must use Version="$(${pair.property})"`);
+function status(local, cli) {
+    for (let index = 0; index < 3; index++) {
+        if (local.core[index] !== cli.core[index]) return local.core[index] > cli.core[index] ? 'ahead' : 'behind';
     }
-}
-
-function comparePair(localText, cliText, pair) {
-    const localVersion = readVersion(localText, pair.property);
-    const cliVersion = readVersion(cliText, pair.property);
-    checkPackageProperty(localText, pair, 'Stage.Axon');
-    checkPackageProperty(cliText, pair, 'Cratis/cli');
-    const comparison = compareVersions(localVersion, cliVersion);
-    let status = 'equal';
-    if (comparison > 0) status = 'ahead';
-    else if (comparison < 0) status = 'behind';
-    return { ...pair, localVersion, cliVersion, status };
-}
-
-export function withoutComments(text) {
-    return text.replace(/<!--[\s\S]*?-->/g, '');
+    return (local.prerelease || cli.prerelease) && local.text !== cli.text ? 'mismatch' : 'equal';
 }
 
 export function compare(localText, cliText) {
-    const [local, cli] = [withoutComments(localText), withoutComments(cliText)];
-    const pairs = PAIRS.map(pair => comparePair(local, cli, pair));
-    return { ok: pairs.every(pair => pair.status !== 'behind'), pairs };
+    const local = readPins(localText, 'local');
+    const cli = readPins(cliText, 'cli');
+    const pairs = PAIRS.map((pair, index) => ({
+        ...pair, localVersion: local[index].text, cliVersion: cli[index].text, status: status(local[index], cli[index])
+    }));
+    return { ok: pairs.every(pair => pair.status === 'equal' || pair.status === 'ahead'), pairs };
 }
 
 async function readProps(source) {
     try {
         if (!/^https?:\/\//.test(source)) return readFileSync(source, 'utf8');
         const response = await fetch(source, { signal: AbortSignal.timeout(30000) });
-        if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
-        return await response.text();
-    } catch (error) {
-        throw new Error(`Unable to read CLI packages props from ${source}: ${error.message}`);
+        if (response.status === 200) return await response.text();
+    } catch {
+        // Paths, response details and exceptions may contain workflow commands.
     }
+    throw new GuardError('Unable to read CLI packages props');
 }
 
-function reportPair(pair) {
-    const prefix = `${pair.packageName}: Stage.Axon ${pair.property} ${pair.localVersion}`;
-    const target = `Cratis/cli main ${pair.cliVersion}`;
-    if (pair.status === 'equal') console.log(`${prefix} matches ${target}`);
-    else if (pair.status === 'behind') {
-        console.error(`${prefix} is behind ${target}`);
-        console.error(`One-line bump: bump ${pair.property} in Directory.Packages.props to ${pair.cliVersion}`);
-    } else {
-        console.log(`::warning::${prefix} is ahead of ${target}. Cratis/cli main still pins ${pair.packageName} ${pair.cliVersion}; the CLI bump to ${pair.localVersion} is still owed.`);
-    }
+function reportPair({ packageName, property, status }) {
+    const pin = `${packageName} (${property})`;
+    if (status === 'equal') console.log(`${pin}: matches CLI main`);
+    else if (status === 'ahead') console.log(`::warning::${pin}: ahead of CLI main; CLI bump owed`);
+    else if (status === 'behind') console.error(`${pin}: behind CLI main`);
+    else console.error(`${pin}: equal cores require identical prereleases`);
 }
 
 export async function main(args = process.argv.slice(2)) {
     try {
         let root = process.cwd();
         let source = process.env.CLI_PACKAGES_PROPS || CLI_PROPS;
-        for (let index = 0; index < args.length; index++) {
-            const arg = args[index];
-            if (!['--root', '--cli-props'].includes(arg) || !args[index + 1] || args[index + 1].startsWith('--')) {
-                throw new Error(`Unknown or incomplete argument: ${safe(arg)}`);
+        for (let index = 0; index < args.length; index += 2) {
+            const [arg, value] = [args[index], args[index + 1]];
+            if (!['--root', '--cli-props'].includes(arg) || !value || value.startsWith('--')) {
+                throw new GuardError('Unknown or incomplete argument');
             }
-            const value = args[++index];
             if (arg === '--root') root = resolve(value);
             else source = value;
         }
-        const result = compare(readFileSync(join(root, 'Directory.Packages.props'), 'utf8'), await readProps(source));
+        let local;
+        try {
+            local = readFileSync(join(root, 'Directory.Packages.props'), 'utf8');
+        } catch {
+            throw new GuardError('Unable to read Stage.Axon packages props');
+        }
+        const result = compare(local, await readProps(source));
         result.pairs.forEach(reportPair);
         return result.ok ? 0 : 1;
     } catch (error) {
-        console.error(`CLI version guard failed: ${safe(error.message, 400)}`);
+        console.error(`CLI version guard failed: ${error instanceof GuardError ? error.message : 'Unexpected guard failure'}`);
         return 1;
     }
 }
 
-if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main();

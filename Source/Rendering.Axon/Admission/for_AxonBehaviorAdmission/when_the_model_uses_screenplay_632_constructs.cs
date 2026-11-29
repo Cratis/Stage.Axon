@@ -12,6 +12,7 @@ namespace Cratis.Stage.Rendering.Axon.Admission.for_AxonBehaviorAdmission;
 public class when_the_model_uses_screenplay_632_constructs : given.a_model_with_behaviors
 {
     [Theory]
+    [InlineData("graph projection")]
     [InlineData("audiences")]
     [InlineData("availabilities")]
     [InlineData("application provides")]
@@ -31,6 +32,7 @@ public class when_the_model_uses_screenplay_632_constructs : given.a_model_with_
         var located = ScopeSelection.Select(request).First(item => !item.Slice.Commands.IsDefaultOrEmpty);
         var application = construct switch
         {
+            "graph projection" => request.Model.Application with { GraphProjections = [new("Timeline", "History", [], []) { DeclaringSlice = located.Slice.Id }] },
             "audiences" => request.Model.Application with { Audiences = [new("Staff")] },
             "availabilities" => request.Model.Application with { Availabilities = [new("Open", [])] },
             "application provides" => request.Model.Application with { Provides = [provided] },
@@ -54,6 +56,7 @@ public class when_the_model_uses_screenplay_632_constructs : given.a_model_with_
         string applicationPath(string label) => $"{application.Id}/unsupported/{label}";
         string[] expected = construct switch
         {
+            "graph projection" => [applicationPath("graph projection/Timeline")],
             "audiences" => [applicationPath("audiences")],
             "availabilities" or "negated audience requirement" => [applicationPath("availabilities")],
             "application provides" or "code-provided context value" => [applicationPath("provides")],
@@ -71,6 +74,13 @@ public class when_the_model_uses_screenplay_632_constructs : given.a_model_with_
         context = new(request, new(AxonRendering.CreateProfile(strict: true)));
         AxonBehaviorAdmission.Apply(context, decisions);
         context.Degradation.Refusals.SelectMany(refusal => refusal.Codes).Distinct().ShouldContainOnly("STAGE-AXON-UNSUPPORTED-SEMANTICS");
-        context.Degradation.Refusals.Select(refusal => refusal.Artifact).Distinct().Order().ShouldContainOnly([.. decisions.Select(decision => decision.Owner).Distinct().Order()]);
+        SemanticId[] owners = construct switch
+        {
+            "module provides" => [located.Module.Id],
+            "feature provides" => [.. located.Features.Select(feature => feature.Id)],
+            "slice provides" or "screen adoptions" or "ability invocation" => [located.Slice.Id],
+            _ => [application.Id]
+        };
+        context.Degradation.Refusals.Select(refusal => refusal.Artifact).Distinct().Order().ShouldContainOnly([.. owners.Order()]);
     }
 }
