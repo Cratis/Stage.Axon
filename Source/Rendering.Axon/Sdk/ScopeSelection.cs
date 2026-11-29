@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
 
@@ -20,9 +21,9 @@ internal static class ScopeSelection
         var containers = new List<SelectedContainer>();
         foreach (var module in request.Model.Application.Modules)
         {
-            var moduleSelected = scopes.Any(scope => scope.Kind is ArtifactRenderScopeKind.Application || (scope.Kind is ArtifactRenderScopeKind.Module && scope.Artifact == module.Id));
-            foreach (var feature in module.Features) Walk(module, feature, [], moduleSelected, scopes, containers);
-            if (moduleSelected) containers.Add(new(module, module.Id, !module.Provides.IsDefaultOrEmpty));
+            var moduleSelected = scopes.Any(scope => SelectsModule(scope, module));
+            containers.AddRange(module.Features.SelectMany(feature => Walk(module, feature, [], chain => moduleSelected || scopes.Any(scope => SelectsFeature(scope, chain)))));
+            if (moduleSelected) containers.Add(Container(module, module.Id, module.Provides));
         }
 
         foreach (var located in Select(request)) containers.AddRange(Containers(located));
@@ -30,8 +31,8 @@ internal static class ScopeSelection
     }
 
     internal static IEnumerable<SelectedContainer> Containers(LocatedSemanticSlice located) =>
-        new[] { new SelectedContainer(located.Module, located.Module.Id, !located.Module.Provides.IsDefaultOrEmpty) }
-            .Concat(located.Features.Select(feature => new SelectedContainer(located.Module, feature.Id, !feature.Provides.IsDefaultOrEmpty)));
+        new[] { Container(located.Module, located.Module.Id, located.Module.Provides) }
+            .Concat(located.Features.Select(feature => Container(located.Module, feature.Id, feature.Provides)));
 
     internal static bool Exists(ArtifactRenderRequest request, ArtifactRenderScope scope) => scope.Kind switch
     {
@@ -66,16 +67,21 @@ internal static class ScopeSelection
         _ => false
     };
 
-    static void Walk(SemanticModule module, SemanticFeature feature, IReadOnlyList<SemanticFeature> ancestors, bool inherited, ArtifactRenderScope[] scopes, List<SelectedContainer> containers)
+    static SelectedContainer Container(SemanticModule module, SemanticId id, ImmutableArray<SemanticProvidedValue> provides) => new(module, id, !provides.IsDefaultOrEmpty);
+
+    static bool SelectsModule(ArtifactRenderScope scope, SemanticModule module) =>
+        scope.Kind is ArtifactRenderScopeKind.Application || (scope.Kind is ArtifactRenderScopeKind.Module && scope.Artifact == module.Id);
+
+    static bool SelectsFeature(ArtifactRenderScope scope, IReadOnlyList<SemanticFeature> chain) =>
+        scope.Kind is ArtifactRenderScopeKind.Feature && chain.Any(item => item.Id == scope.Artifact);
+
+    static IEnumerable<SelectedContainer> Walk(SemanticModule module, SemanticFeature feature, IReadOnlyList<SemanticFeature> ancestors, Func<IReadOnlyList<SemanticFeature>, bool> selected)
     {
         SemanticFeature[] chain = [.. ancestors, feature];
-        if (inherited || scopes.Any(scope => scope.Kind is ArtifactRenderScopeKind.Feature && chain.Any(item => item.Id == scope.Artifact)))
-        {
-            containers.Add(new(module, module.Id, !module.Provides.IsDefaultOrEmpty));
-            containers.AddRange(chain.Select(item => new SelectedContainer(module, item.Id, !item.Provides.IsDefaultOrEmpty)));
-        }
-
-        foreach (var child in feature.Features) Walk(module, child, chain, inherited, scopes, containers);
+        var own = selected(chain)
+            ? chain.Select(item => Container(module, item.Id, item.Provides)).Prepend(Container(module, module.Id, module.Provides))
+            : [];
+        return own.Concat(feature.Features.SelectMany(child => Walk(module, child, chain, selected)));
     }
 
     static IEnumerable<LocatedSemanticSlice> Locate(SemanticModule module, SemanticFeature feature, IReadOnlyList<SemanticFeature> ancestors, IReadOnlyList<string> path)

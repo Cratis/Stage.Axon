@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- Keep these pins on the same major and equal to Cratis/cli main; cli-version-guard.mjs fails any difference (ahead, behind or another major) in build and publish. -->
-    <StageVersion Condition="'$(StageVersion)' == ''">6.4.1</StageVersion>
+    <StageVersion Condition="'$(StageVersion)' == ''">6.13.0</StageVersion>
     <ScreenplayVersion Condition="'$(ScreenplayVersion)' == ''">7.1.0</ScreenplayVersion>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageVersionOverrideEnabled>false</CentralPackageVersionOverrideEnabled>

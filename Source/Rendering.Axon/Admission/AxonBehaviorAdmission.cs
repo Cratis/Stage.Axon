@@ -76,18 +76,18 @@ internal sealed class AxonBehaviorAdmission : IAxonEmitter
     {
         foreach (var capture in slice.Captures)
         {
-            yield return Decision(package, capture.Id, $"{capture.Id}/capture", $"capture {capture.Name}", "Captures are not rendered; no source subscription or checkpoint is generated.");
+            yield return Decision(package, (capture.Id, $"{capture.Id}/capture"), $"capture {capture.Name}", "Captures are not rendered; no source subscription or checkpoint is generated.");
         }
 
         if (slice.Kind == SemanticSliceKind.Translate && slice.Captures.IsDefaultOrEmpty)
         {
             var direction = slice.Direction == SemanticTranslationDirection.Outbound ? "outbound" : "inbound";
-            yield return Decision(package, slice.Id, $"{slice.Id}/translation", $"translate {direction} in slice {slice.Name}", "Translations are not rendered.");
+            yield return Decision(package, (slice.Id, $"{slice.Id}/translation"), $"translate {direction} in slice {slice.Name}", "Translations are not rendered.");
         }
 
         foreach (var contract in slice.Events.Where(contract => contract.Visibility == SemanticEventVisibility.Public))
         {
-            yield return Decision(package, contract.Id, $"{contract.Id}/public", $"publish the public event contract {contract.Name}", "Public event contracts are not published; the event is rendered as a private Axon event.");
+            yield return Decision(package, (contract.Id, $"{contract.Id}/public"), $"publish the public event contract {contract.Name}", "Public event contracts are not published; the event is rendered as a private Axon event.");
         }
 
         foreach (var command in slice.Commands.Where(RoutedWithoutAppend))
@@ -154,8 +154,8 @@ internal sealed class AxonBehaviorAdmission : IAxonEmitter
     static string Package(ArtifactRenderRequest request, LocatedSemanticSlice located) =>
         AxonNamesInput.BasePackage(request) + "." + JavaNames.PackageSegment(located.Module.Name);
 
-    static AxonBehaviorDecision Decision(string package, SemanticId owner, string modelPath, string intent, string reason) =>
-        new(AxonRefusalCodes.TranslationCapture, package, owner, modelPath, intent, reason);
+    static AxonBehaviorDecision Decision(string package, (SemanticId Owner, string ModelPath) target, string intent, string reason) =>
+        new(AxonRefusalCodes.TranslationCapture, package, target.Owner, target.ModelPath, intent, reason);
 
     // One scope predicate for every family: an owner is reported only if it lives in a selected slice or is an application-level concept (which the concepts emitter renders whatever the scope).
     static IEnumerable<AxonBehaviorDecision> InScope(ArtifactRenderRequest request, IEnumerable<AxonBehaviorDecision> decisions)
@@ -168,12 +168,9 @@ internal sealed class AxonBehaviorAdmission : IAxonEmitter
 
     static void Collect(object? node, HashSet<SemanticId> ids, HashSet<object> seen)
     {
+        if (node is null or string or Enum || node.GetType().IsPrimitive) return;
         switch (node)
         {
-            case null or string or Enum:
-                return;
-            case { } primitive when primitive.GetType().IsPrimitive:
-                return;
             case SemanticId id:
                 ids.Add(id);
                 return;
