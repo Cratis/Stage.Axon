@@ -162,6 +162,7 @@ internal sealed class AxonBehaviorAdmission : IAxonEmitter
     {
         var owners = new HashSet<SemanticId>(request.Model.Application.Concepts.Select(concept => concept.Id));
         foreach (var located in ScopeSelection.Select(request)) Collect(located.Slice, owners, []);
+        foreach (var container in ScopeSelection.SelectedContainers(request)) owners.Add(container.Id);
         return decisions.Where(decision => owners.Contains(decision.Owner));
     }
 

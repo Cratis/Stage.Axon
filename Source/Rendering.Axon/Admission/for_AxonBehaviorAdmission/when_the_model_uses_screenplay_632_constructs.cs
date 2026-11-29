@@ -51,12 +51,26 @@ public class when_the_model_uses_screenplay_632_constructs : given.a_model_with_
             _ => located
         };
         var decisions = AxonUnsupportedSemantics.Decisions(application, [located], "example").Where(decision => decision.Code == AxonRefusalCodes.UnsupportedSemantics).ToArray();
-        decisions.ShouldNotBeEmpty();
+        string applicationPath(string label) => $"{application.Id}/unsupported/{label}";
+        string[] expected = construct switch
+        {
+            "audiences" => [applicationPath("audiences")],
+            "availabilities" or "negated audience requirement" => [applicationPath("availabilities")],
+            "application provides" or "code-provided context value" => [applicationPath("provides")],
+            "application screens" or "availability-gated screen data" or "availability-gated screen action" => [applicationPath("screens")],
+            "module provides" => [$"{located.Module.Id}/unsupported/provides"],
+            "feature provides" => [.. located.Features.Select(feature => $"{feature.Id}/unsupported/provides")],
+            "slice provides" => [$"{located.Slice.Id}/unsupported/provided context values"],
+            "screen adoptions" => [$"{located.Slice.Id}/unsupported/screen adoptions"],
+            _ => [$"{located.Slice.Id}/unsupported/ability invocation"]
+        };
+        decisions.Select(decision => decision.ModelPath).Order().ShouldContainOnly([.. expected.Order()]);
         context = new(request, new(AxonRendering.CreateProfile()));
         AxonBehaviorAdmission.Apply(context, decisions);
         context.Degradation.UnsupportedConstructs.All(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Warning).ShouldBeTrue();
         context = new(request, new(AxonRendering.CreateProfile(strict: true)));
         AxonBehaviorAdmission.Apply(context, decisions);
         context.Degradation.Refusals.SelectMany(refusal => refusal.Codes).Distinct().ShouldContainOnly("STAGE-AXON-UNSUPPORTED-SEMANTICS");
+        context.Degradation.Refusals.Select(refusal => refusal.Artifact).Distinct().Order().ShouldContainOnly([.. decisions.Select(decision => decision.Owner).Distinct().Order()]);
     }
 }
