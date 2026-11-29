@@ -10,9 +10,9 @@ internal static partial class SemanticSurfaceLedger
         rows.Warned(["STAGE-AXON-UNSUPPORTED-SEMANTICS"], "STAGE-AXON-UNSUPPORTED-SEMANTICS: no screen, agent or external-system emitter; AxonUnsupportedSemantics reports their presence.", """
             SemanticApplication.Agents SemanticApplication.Systems SemanticSlice.Screens
             SemanticScreen.Id SemanticScreen.Name SemanticScreen.Title SemanticScreen.Data SemanticScreen.Actions SemanticScreen.Navigation SemanticScreen.Layout SemanticScreen.Description
-            SemanticScreenData.Query SemanticScreenData.Fields SemanticScreenData.By
+            SemanticScreenData.Query SemanticScreenData.Fields SemanticScreenData.By SemanticScreenData.Available
             SemanticScreenField.Property SemanticScreenField.Label
-            SemanticScreenAction.Command SemanticScreenAction.Label SemanticScreenAction.Subject SemanticScreenAction.Inputs SemanticScreenAction.When SemanticScreenAction.Then
+            SemanticScreenAction.Command SemanticScreenAction.Label SemanticScreenAction.Subject SemanticScreenAction.Inputs SemanticScreenAction.When SemanticScreenAction.Then SemanticScreenAction.Available
             SemanticScreenInput.Property SemanticScreenInput.From
             SemanticScreenNavigation.Screen SemanticScreenNavigation.Trigger SemanticScreenNavigation.By SemanticScreenNavigation.Opens
             SemanticScreenLayout.Fits SemanticScreenLayout.Regions

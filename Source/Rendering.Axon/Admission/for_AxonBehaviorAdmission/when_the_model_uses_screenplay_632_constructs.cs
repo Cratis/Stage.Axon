@@ -21,6 +21,10 @@ public class when_the_model_uses_screenplay_632_constructs : given.a_model_with_
     [InlineData("slice provides")]
     [InlineData("screen adoptions")]
     [InlineData("ability invocation")]
+    [InlineData("negated audience requirement")]
+    [InlineData("code-provided context value")]
+    [InlineData("availability-gated screen data")]
+    [InlineData("availability-gated screen action")]
     void should_warn_by_default_and_refuse_in_strict_mode(string construct)
     {
         var provided = new SemanticProvidedValue("Tenant", new SemanticValueProvideSource(new("tenant", null)));
@@ -31,6 +35,10 @@ public class when_the_model_uses_screenplay_632_constructs : given.a_model_with_
             "availabilities" => request.Model.Application with { Availabilities = [new("Open", [])] },
             "application provides" => request.Model.Application with { Provides = [provided] },
             "application screens" => request.Model.Application with { Screens = [new(default, "Screen", "Title", [], [], [], new([], []))] },
+            "negated audience requirement" => request.Model.Application with { Availabilities = [new("Open", [new SemanticAudienceRequirement("Staff", true)])] },
+            "code-provided context value" => request.Model.Application with { Provides = [new SemanticProvidedValue("Tenant", new SemanticCodeProvideSource("Resolve"))] },
+            "availability-gated screen data" => request.Model.Application with { Screens = [new(default, "Screen", "Title", [new SemanticScreenData(default, []) { Available = [new SemanticAudienceRequirement("Staff", true)] }], [], [], new([], []))] },
+            "availability-gated screen action" => request.Model.Application with { Screens = [new(default, "Screen", "Title", [], [new SemanticScreenAction(default, "Go", "Subject", []) { Available = [new SemanticAudienceRequirement("Staff", true)] }], [], new([], []))] },
             _ => request.Model.Application
         };
         located = construct switch
