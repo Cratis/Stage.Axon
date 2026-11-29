@@ -11,18 +11,35 @@ const PAIRS = [
     { packageName: 'Cratis.Screenplay', property: 'ScreenplayVersion' }
 ];
 
+const MAX_NUMBER = 2147483647n;
+
+// Escapes everything outside printable ASCII so untrusted text cannot start a workflow command or forge log lines.
+export function safe(value, limit = 80) {
+    const text = String(value);
+    const clipped = text.length > limit ? `${text.slice(0, limit)}...` : text;
+    return clipped.replace(/[^\x20-\x7E]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
 function parseVersion(version) {
     const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(version);
-    if (!match) throw new Error(`Unparseable semver: ${version}`);
+    if (!match) throw new Error(`Unparseable semver: ${safe(version)}`);
+    const core = match.slice(1, 4).map(BigInt);
     const prerelease = match[4] ? match[4].split('.') : [];
-    if (prerelease.some(part => /^0\d+$/.test(part))) throw new Error(`Unparseable semver: ${version}`);
-    return { core: match.slice(1, 4).map(BigInt), prerelease };
+    // NuGet parses every numeric component as Int32 and rejects leading-zero numeric labels.
+    const outOfRange = core.some(number => number > MAX_NUMBER) || prerelease.some(part => /^\d+$/.test(part) && BigInt(part) > MAX_NUMBER);
+    if (outOfRange || prerelease.some(part => /^0\d+$/.test(part))) throw new Error(`Unparseable semver: ${safe(version)}`);
+    return { core, prerelease };
+}
+
+// MSBuild property names and NuGet package ids are case-insensitive, so every match is too.
+function elements(text, name) {
+    return [...text.matchAll(new RegExp(`<${name}(?![\\w.-])[^>]*>`, 'gi'))];
 }
 
 export function readVersion(text, property) {
-    const openings = [...text.matchAll(new RegExp(`<${property}\\b[^>]*>`, 'g'))];
-    const match = new RegExp(`<${property}\\b[^>]*>([\\s\\S]*?)<\\/${property}>`).exec(text);
-    if (openings.length !== 1 || !match) throw new Error(`Expected exactly one ${property} element`);
+    const openings = elements(text, property);
+    const match = new RegExp(`<${property}(?![\\w.-])[^>]*>([\\s\\S]*?)<\\/${property}\\s*>`, 'i').exec(text);
+    if (openings.length !== 1 || !match || openings[0][0].endsWith('/>')) throw new Error(`Expected exactly one ${property} element`);
     const version = match[1].trim();
     try {
         parseVersion(version);
@@ -42,7 +59,7 @@ function compareIdentifier(left, right) {
     const rightNumeric = /^\d+$/.test(right);
     if (leftNumeric && rightNumeric) return order(BigInt(left), BigInt(right));
     if (leftNumeric !== rightNumeric) return leftNumeric ? -1 : 1;
-    return order(left, right);
+    return order(left.toUpperCase(), right.toUpperCase());
 }
 
 function compareParts(left, right, comparator) {
@@ -65,19 +82,20 @@ export function compareVersions(left, right) {
     return compareParts(local.prerelease, cli.prerelease, compareIdentifier);
 }
 
-function checkPackageProperty(text, pair) {
+function checkPackageProperty(text, pair, side) {
     const packageName = pair.packageName.replaceAll('.', '\\.');
-    const packages = [...text.matchAll(new RegExp(`<PackageVersion\\b[^>]*\\bInclude="${packageName}"[^>]*>`, 'g'))];
-    const versionAttribute = new RegExp(`\\bVersion="\\$\\(${pair.property}\\)"`);
-    if (packages.length !== 1 || !versionAttribute.test(packages[0][0])) {
-        throw new Error(`${pair.packageName} must use Version="$(${pair.property})"`);
+    const packages = [...text.matchAll(new RegExp(`<PackageVersion(?![\\w.-])[^>]*\\b(?:Include|Update)\\s*=\\s*(["'])${packageName}\\1[^>]*>`, 'gi'))];
+    const versionAttribute = new RegExp(`\\bVersion\\s*=\\s*(["'])\\$\\(${pair.property}\\)\\1`, 'i');
+    if (packages.length !== 1 || !versionAttribute.test(packages[0][0]) || /\bVersionOverride\s*=/i.test(packages[0][0])) {
+        throw new Error(`${side} ${pair.packageName} must use Version="$(${pair.property})"`);
     }
 }
 
 function comparePair(localText, cliText, pair) {
     const localVersion = readVersion(localText, pair.property);
     const cliVersion = readVersion(cliText, pair.property);
-    checkPackageProperty(localText, pair);
+    checkPackageProperty(localText, pair, 'Stage.Axon');
+    checkPackageProperty(cliText, pair, 'Cratis/cli');
     const comparison = compareVersions(localVersion, cliVersion);
     let status = 'equal';
     if (comparison > 0) status = 'ahead';
@@ -125,7 +143,7 @@ export async function main(args = process.argv.slice(2)) {
         for (let index = 0; index < args.length; index++) {
             const arg = args[index];
             if (!['--root', '--cli-props'].includes(arg) || !args[index + 1] || args[index + 1].startsWith('--')) {
-                throw new Error(`Unknown or incomplete argument: ${arg}`);
+                throw new Error(`Unknown or incomplete argument: ${safe(arg)}`);
             }
             const value = args[++index];
             if (arg === '--root') root = resolve(value);
@@ -135,7 +153,7 @@ export async function main(args = process.argv.slice(2)) {
         result.pairs.forEach(reportPair);
         return result.ok ? 0 : 1;
     } catch (error) {
-        console.error(`CLI version guard failed: ${error.message}`);
+        console.error(`CLI version guard failed: ${safe(error.message, 400)}`);
         return 1;
     }
 }
