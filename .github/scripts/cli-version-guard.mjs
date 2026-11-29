@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,8 +17,10 @@ const VERSION = /^([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})(-[0-9A-Za-z]+(\.[0-9A
 // with single-line entries and literal package selectors; no imports, nesting or indirection.
 const PROJECT = /^(?:<\?xml version="1\.0" encoding="utf-8"\?>[ \t\r\n]*)?<Project(?: xmlns="http:\/\/schemas\.microsoft\.com\/developer\/msbuild\/2003")?>([\s\S]*)<\/Project>$/;
 const GROUP = /<(PropertyGroup|ItemGroup)>([\s\S]*?)<\/\1>/g;
-const PROPERTY = /^<([A-Za-z_][\w.-]*)(?: Condition="[^"<>&]*")?>[^<>&]*<\/\1>$/;
-const PACKAGE = /^<PackageVersion Include="[0-9A-Za-z_.-]+" Version="[^"<>&]*"(?: NoWarn="[0-9A-Za-z,; ]+")? \/>$/;
+const PROPERTY = /^<([A-Za-z_]\w*)(?: Condition="'\$\(\1\)' == ''")?>([^<>&]*)<\/\1>$/;
+const PACKAGE = /^<PackageVersion Include="[0-9A-Za-z_.-]+" Version="([^"<>&]*)"(?: NoWarn="[0-9A-Za-z,; ]+")? \/>$/;
+const REFERENCE = /^\$\([A-Za-z_]\w*\)$/;
+const BOOLEAN_PROPERTIES = ['ManagePackageVersionsCentrally', 'CentralPackageVersionOverrideEnabled'];
 const stripWhitespace = text => text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
 
 class GuardError extends Error {}
@@ -38,8 +40,8 @@ function matchesBinding(line, id, property) {
 
 function readPin(records, side, { packageName, property, [side]: siblings }) {
     const ids = [packageName, ...siblings];
-    const names = [...ids, property].map(name => name.replaceAll('.', '\\.')).join('|');
-    const mention = new RegExp(`(?<![\\w.-])(?:${names})(?![\\w.-])`, 'i');
+    const names = ids.map(name => name.replaceAll('.', '\\.')).join('|');
+    const mention = new RegExp(`(?<![\\w.-])(?:${names})(?![\\w.-])|\\b${property}\\b`, 'i');
     const mentions = records.filter(({ line }) => mention.test(line));
     const fail = reason => { throw new GuardError(`${side} ${packageName} (${property}): ${reason}`); };
     const definitions = mentions.filter(({ group }) => group === 'PropertyGroup');
@@ -64,10 +66,22 @@ function literalVersion(line, property, fail) {
     return { text, core: match.slice(1, 4).map(Number), prerelease: Boolean(match[4]) };
 }
 
+function supportedEntry({ group, line }) {
+    if (group === 'ItemGroup') {
+        const value = PACKAGE.exec(line)?.[1];
+        return VERSION.test(value) || REFERENCE.test(value);
+    }
+    const match = PROPERTY.exec(line);
+    if (!match) return false;
+    const [, name, value] = match;
+    if (BOOLEAN_PROPERTIES.includes(name)) return value === 'true' || value === 'false';
+    return VERSION.test(value) || REFERENCE.test(value);
+}
+
 function readPins(text, side) {
     const records = entries(text, side);
     const pins = PAIRS.map(pair => readPin(records, side, pair));
-    if (records.some(({ group, line }) => !(group === 'PropertyGroup' ? PROPERTY : PACKAGE).test(line))) {
+    if (!records.every(supportedEntry)) {
         throw new GuardError(`${side}: unsupported props entry`);
     }
     return pins;
@@ -135,4 +149,4 @@ export async function main(args = process.argv.slice(2)) {
     }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main();
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) process.exitCode = await main();

@@ -1,6 +1,10 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compare, main } from './cli-version-guard.mjs';
@@ -44,6 +48,12 @@ for (const side of ['local', 'cli']) {
         ['conditional group', text => text.replace('<ItemGroup>', '<ItemGroup Condition="false">')],
         ['unexpected property condition', text => text.replace("'$(StageVersion)' == ''", 'false')],
         ['unlisted consumer', text => text.replace(stage, `${stage}\n${binding('Other', 'StageVersion')}`)],
+        ['guarded property function', text => text.replace(stage, `${stage}\n${binding('Other', 'StageVersion.Trim()')}`)],
+        ['unrelated property function', text => text.replace(stage, `${stage}\n${binding('Other', 'OtherVersion.Trim()')}`)],
+        ['nested property', text => text.replace(stage, `${stage}\n${binding('Other', '$(Name)')}`)],
+        ['computed alias', text => text.replace('</PropertyGroup>', '<Alias>$(Name.Substring(1))</Alias>\n</PropertyGroup>')],
+        ['guarded alias', text => text.replace('</PropertyGroup>', '<Alias>$(stageversion)</Alias>\n</PropertyGroup>')],
+        ['guarded attribute', text => text.replace('</PropertyGroup>', '<Alias Condition="$(StageVersion.Trim())">1.0.0</Alias>\n</PropertyGroup>')],
         ['nonexact sibling', text => text.replace(stage, `${stage}\n${sibling.replace(' />', ' NoWarn="NU1" />')}`)],
         ['duplicate sibling', text => text.replace(stage, `${stage}\n${sibling}\n${sibling}`)]
     ]) test(`${side}: ${name} rejected`, () => assert.throws(() => check(mutation(props()))));
@@ -72,5 +82,20 @@ for (const mode of ['fetch throws', 'http error', 'invalid version', 'invalid ar
         assert.ok(messages.length);
         assert.doesNotMatch(messages.join(''), /injected|example.invalid|\d+\.\d+\.\d+/);
         if (mode === 'ahead') assert.ok(messages.some(line => line.startsWith('::warning::')));
+    });
+}
+
+for (const override of ['argument', 'environment']) {
+    test(`symlink invocation fails on missing ${override} override`, t => {
+        const dir = mkdtempSync(join(tmpdir(), 'cli-guard-'));
+        t.after(() => rmSync(dir, { recursive: true, force: true }));
+        const script = join(dir, 'guard.mjs');
+        symlinkSync(new URL('./cli-version-guard.mjs', import.meta.url), script);
+        const missing = join(dir, 'missing.props');
+        const args = override === 'argument' ? ['--cli-props', missing] : [];
+        const result = spawnSync(process.execPath, [script, ...args], {
+            env: { ...process.env, CLI_PACKAGES_PROPS: override === 'environment' ? missing : 'Directory.Packages.props' }
+        });
+        assert.equal(result.status, 1);
     });
 }
