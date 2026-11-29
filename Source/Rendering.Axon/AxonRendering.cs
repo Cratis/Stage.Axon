@@ -30,12 +30,12 @@ public static class AxonRendering
 
     /// <summary>
     /// Gets the newest ESM semantic version Axon admits. Every semantic version up to this one is admitted.
-    /// ESM V42–V56 were reviewed: screens, projection order/set-once, state policies, policy inputs,
+    /// ESM V42–V60 were reviewed: screens, projection order/set-once, state policies, policy inputs,
     /// row narrowing, agents, caller identity, systems, availability gates, context values, ability invocations,
     /// graph collect, ordered tags and free screens degrade where unsupported.
     /// Unmeasured pairs plan with a STAGE-AXON-VERSION warning, or a refusal in strict mode.
     /// </summary>
-    public static SemanticVersion NewestAdmittedSemanticVersion => SemanticVersion.V56;
+    public static SemanticVersion NewestAdmittedSemanticVersion => SemanticVersion.V60;
 
     /// <summary>
     /// Determines whether the language and semantic version pair has been measured by Axon.

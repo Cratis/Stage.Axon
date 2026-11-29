@@ -34,7 +34,7 @@ internal static partial class SemanticSurfaceLedger
             SemanticGraphEdge.IdentifiedBy SemanticApplication.GraphProjections SemanticGraphProjection.Name SemanticGraphProjection.Graph SemanticGraphProjection.Nodes
             SemanticGraphElementHandlers.Name SemanticGraphElementHandlers.Handlers SemanticGraphHandler.Event SemanticGraphHandler.Mappings SemanticGraphMapping.Property
             SemanticGraphMapping.Operation SemanticGraphMapping.Source SemanticGraphMapping.Factor SemanticGraphHandler.Key SemanticGraphHandler.Source SemanticGraphHandler.Target
-            SemanticGraphHandler.Identity SemanticGraphHandler.Removes SemanticGraphHandler.ForEach SemanticGraphHandler.Detach SemanticGraphProjection.Edges
+            SemanticGraphHandler.Identity SemanticGraphHandler.Removes SemanticGraphHandler.ForEach SemanticGraphHandler.Detach SemanticGraphProjection.Edges SemanticGraphProjection.DeclaringSlice
             SemanticApplication.GraphSpecifications SemanticGraphSpecification.Owner SemanticGraphSpecification.Name SemanticGraphSpecification.Given
             SemanticGraphSpecification.ThenQueries SemanticGraphQueryExpectation.Query SemanticGraphQueryExpectation.Exactly SemanticGraphQueryExpectation.Arguments
             SemanticGraphPropertyValue.Property SemanticGraphPropertyValue.Value SemanticGraphQueryExpectation.Rows SemanticGraphRow.Values SemanticGraphSpecification.Clock

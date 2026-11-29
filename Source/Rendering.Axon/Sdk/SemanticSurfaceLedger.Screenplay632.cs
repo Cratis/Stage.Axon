@@ -8,7 +8,7 @@ internal static partial class SemanticSurfaceLedger
     static void ClassifyScreenplay632(LedgerBuilder rows)
     {
         rows.Warned(["STAGE-AXON-AUTHORIZATION", "STAGE-AXON-UNSUPPORTED-SEMANTICS"], "STAGE-AXON-AUTHORIZATION: availability gates are not rendered; every command and query under a module, feature, slice or own gate is denied (denyAll / empty @Secured) and one authorization degradation is reported per owner. STAGE-AXON-UNSUPPORTED-SEMANTICS reports declared audiences and availabilities." + DegradationModes, """
-            SemanticApplication.Audiences SemanticApplication.Availabilities SemanticAudience.Name SemanticAudienceRequirement.Audience
+            SemanticApplication.Audiences SemanticApplication.Availabilities SemanticAudience.Name SemanticAudienceRequirement.Audience SemanticAudienceRequirement.Negated
             SemanticAvailability.Name SemanticAvailability.Requirements
             SemanticAvailabilityComparison.Operand SemanticAvailabilityComparison.Operator SemanticAvailabilityComparison.Path
             SemanticAvailabilityCondition.$type SemanticAvailabilityReference.Availability SemanticAvailabilityRequirement.$type
@@ -20,7 +20,7 @@ internal static partial class SemanticSurfaceLedger
         rows.Warned(["STAGE-AXON-UNSUPPORTED-SEMANTICS"], "STAGE-AXON-UNSUPPORTED-SEMANTICS: there is no context engine; AxonUnsupportedSemantics reports provided context values (and their context operands) at the application, module, feature and slice." + DegradationModes, """
             SemanticApplication.Provides SemanticFeature.Provides SemanticModule.Provides SemanticSlice.Provides
             SemanticProvidedValue.Collection SemanticProvidedValue.Name SemanticProvidedValue.Optional SemanticProvidedValue.ReadModel SemanticProvidedValue.Source SemanticProvidedValue.Type
-            SemanticProvideSource.$type SemanticQueryProvideSource.By SemanticQueryProvideSource.Query SemanticValueProvideSource.Value SemanticHostProvideSource.$type SemanticContextOperand.Path SemanticContextOperand.Value
+            SemanticProvideSource.$type SemanticCodeProvideSource.Implementation SemanticQueryProvideSource.By SemanticQueryProvideSource.Query SemanticValueProvideSource.Value SemanticHostProvideSource.$type SemanticContextOperand.Path SemanticContextOperand.Value
             """);
         rows.Warned(["STAGE-AXON-UNSUPPORTED-SEMANTICS"], "STAGE-AXON-UNSUPPORTED-SEMANTICS: there is no ability runtime; AxonUnsupportedSemantics reports state machines and workflows (and the ability invocations in their entries and nodes) as unsupported." + DegradationModes, """
             SemanticStateEntry.Ability SemanticStateEntry.Inputs SemanticStateEntry.RequirementId SemanticStateEntry.System
@@ -37,11 +37,11 @@ internal static partial class SemanticSurfaceLedger
         rows.Warned(["STAGE-AXON-SPEC"], "STAGE-AXON-SPEC: ability answers, ability invocation assertions and exact ordered event tags are not verified; scoped specification emission reports this unsupported assertion. " + SpecificationDetail, """
             SemanticSpecification.GivenAbilityAnswers SemanticSpecificationInvocation.Ability SemanticSpecificationInvocation.Inputs SemanticSpecificationInvocation.System
             SemanticAbilityAnswer.Ability SemanticAbilityAnswer.Kind SemanticAbilityAnswer.Outcome SemanticAbilityAnswer.Reason SemanticAbilityAnswer.System SemanticAbilityAnswer.Values
-            SemanticAbilityAnswerKind.Failed SemanticAbilityAnswerKind.Outcome SemanticAbilityAnswerKind.Returned
+            SemanticAbilityAnswerKind.Failed SemanticAbilityAnswerKind.Outcome SemanticAbilityAnswerKind.Pending SemanticAbilityAnswerKind.Returned
             SemanticAbilityFieldValue.Name SemanticAbilityFieldValue.Value SemanticAbilityInputMapping.Input SemanticAbilityInputMapping.Source
             SemanticSpecificationEvent.ExpectedTags
             """);
-        rows.Warned(["STAGE-AXON-IMPL"], "STAGE-AXON-IMPL: no inline body slot places this implementation role; the central behavior admission reports each unconsumed requirement at its source." + DegradationModes, "SemanticImplementationRole.StateEntryBody SemanticImplementationRole.WorkflowCompute");
+        rows.Warned(["STAGE-AXON-IMPL"], "STAGE-AXON-IMPL: no inline body slot places this implementation role; the central behavior admission reports each unconsumed requirement at its source." + DegradationModes, "SemanticImplementationRole.ProvideValue SemanticImplementationRole.StateEntryBody SemanticImplementationRole.WorkflowCompute");
         rows.Warned(["STAGE-AXON-UNSUPPORTED-SEMANTICS"], "STAGE-AXON-UNSUPPORTED-SEMANTICS: no screen emitter; AxonUnsupportedSemantics reports application and slice screens and screen adoptions." + DegradationModes, """
             SemanticApplication.Screens SemanticSlice.Adoptions
             SemanticScreen.Available SemanticScreen.Components SemanticScreen.Extensions SemanticScreen.Needs SemanticScreen.Scope
