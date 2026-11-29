@@ -50,25 +50,27 @@ for (const [name, stage, screenplay, packageName] of [
     });
 }
 
-for (const [name, stage, screenplay] of [
-    ['StageVersion', '4.204.0', '4.250.0'],
-    ['ScreenplayVersion', '4.203.0', '4.251.0']
+for (const [name, packageName, stage, screenplay, cliVersion, localVersion] of [
+    ['StageVersion', 'Cratis.Stage.Contracts', '4.204.0', '4.250.0', '4.203.0', '4.204.0'],
+    ['ScreenplayVersion', 'Cratis.Screenplay', '4.203.0', '4.251.0', '4.250.0', '4.251.0'],
+    ['StageVersion', 'Cratis.Stage.Contracts', '5.0.0', '4.250.0', '4.203.0', '5.0.0'],
+    ['ScreenplayVersion', 'Cratis.Screenplay', '4.203.0', '5.0.0', '4.250.0', '5.0.0']
 ]) {
-    test(`higher ${name} fails independently while the other pair matches`, t => {
+    test(`ahead ${name} ${localVersion} passes and warns that the CLI bump is owed`, t => {
         const result = cli(t, local(stage, screenplay));
-        assert.equal(result.status, 1);
-        assert.match(result.stderr, /ahead of Cratis\/cli main/);
-        assert.ok(result.stderr.includes(name));
+        assert.equal(result.status, 0, result.stderr);
+        const warning = result.stdout.split('\n').find(line => line.startsWith('::warning::'));
+        assert.ok(warning?.includes(`${packageName}`) && warning.includes(`pins ${packageName} ${cliVersion}`) && warning.includes(localVersion), result.stdout);
         assert.match(result.stdout, /matches Cratis\/cli main/);
-        assert.equal(compare(local(stage, screenplay), props()).ok, false);
+        assert.equal(compare(local(stage, screenplay), props()).ok, true);
     });
 }
 
-for (const [stage, screenplay] of [['3.999.0', '4.250.0'], ['5.0.0', '4.250.0'], ['4.203.0', '3.999.0'], ['4.203.0', '5.0.0']]) {
-    test(`major mismatch fails even when Axon is lower: ${stage}, ${screenplay}`, t => {
+for (const [stage, screenplay] of [['3.999.0', '4.250.0'], ['4.203.0', '3.999.0']]) {
+    test(`major behind fails: ${stage}, ${screenplay}`, t => {
         const result = cli(t, local(stage, screenplay));
         assert.equal(result.status, 1);
-        assert.match(result.stderr, /major versions differ/);
+        assert.match(result.stderr, /is behind Cratis\/cli main/);
     });
 }
 
@@ -108,7 +110,7 @@ for (let index = 1; index < prereleases.length; index++) {
         assert.equal(compareVersions(higher, lower), 1);
         assert.equal(cli(t, local(lower), props(higher)).status, 1);
         assert.equal(cli(t, local(higher), props(higher)).status, 0);
-        assert.equal(cli(t, local(higher), props(lower)).status, 1);
+        assert.equal(cli(t, local(higher), props(lower)).status, 0);
     });
 }
 

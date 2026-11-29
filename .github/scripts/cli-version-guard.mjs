@@ -79,10 +79,8 @@ function comparePair(localText, cliText, pair) {
     const cliVersion = readVersion(cliText, pair.property);
     checkPackageProperty(localText, pair);
     const comparison = compareVersions(localVersion, cliVersion);
-    const sameMajor = parseVersion(localVersion).core[0] === parseVersion(cliVersion).core[0];
     let status = 'equal';
-    if (!sameMajor) status = 'major-mismatch';
-    else if (comparison > 0) status = 'ahead';
+    if (comparison > 0) status = 'ahead';
     else if (comparison < 0) status = 'behind';
     return { ...pair, localVersion, cliVersion, status };
 }
@@ -94,7 +92,7 @@ export function withoutComments(text) {
 export function compare(localText, cliText) {
     const [local, cli] = [withoutComments(localText), withoutComments(cliText)];
     const pairs = PAIRS.map(pair => comparePair(local, cli, pair));
-    return { ok: pairs.every(pair => pair.status === 'equal'), pairs };
+    return { ok: pairs.every(pair => pair.status !== 'behind'), pairs };
 }
 
 async function readProps(source) {
@@ -116,8 +114,7 @@ function reportPair(pair) {
         console.error(`${prefix} is behind ${target}`);
         console.error(`One-line bump: bump ${pair.property} in Directory.Packages.props to ${pair.cliVersion}`);
     } else {
-        const reason = pair.status === 'ahead' ? 'ahead of' : 'incompatible with';
-        console.error(`${prefix} is ${reason} ${target}${pair.status === 'major-mismatch' ? ' (major versions differ)' : ''}`);
+        console.log(`::warning::${prefix} is ahead of ${target}. Cratis/cli main still pins ${pair.packageName} ${pair.cliVersion}; the CLI bump to ${pair.localVersion} is still owed.`);
     }
 }
 
