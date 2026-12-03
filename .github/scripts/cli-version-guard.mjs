@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const CLI_PROPS = 'https://raw.githubusercontent.com/Cratis/cli/main/Directory.Packages.props';
 // Only these per-file siblings may share a guarded property, once in the exact binding form.
 const PAIRS = [
-    { packageName: 'Cratis.Stage.Contracts', property: 'StageVersion', local: [], cli: ['Cratis.Stage.Rendering.Cratis'] },
+    { packageName: 'Cratis.Stage.Contracts', property: 'StageVersion', local: [], cli: ['Cratis.Stage.Rendering.Cratis', 'Cratis.Stage.Extensions'] },
     { packageName: 'Cratis.Screenplay', property: 'ScreenplayVersion', local: ['Cratis.Screenplay.CanonicalCorpus'], cli: ['Cratis.Screenplay.CanonicalCorpus', 'Cratis.Screenplay.Mcp'] }
 ];
 const VERSION = /^([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$/;
