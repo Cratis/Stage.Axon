@@ -51,6 +51,8 @@ internal static class SliceUnsupportedSemantics
         SemanticProjectionChildren { Ordering: not null } => "children ordering",
         SemanticConditionOperand { CallerId: true } => "caller identity",
         SemanticComparison { Operator: SemanticComparisonOperator.Contains or SemanticComparisonOperator.StartsWith } => "text or membership comparison",
+        SemanticKeyedQuery { Tones: not null } => "query tones",
+        SemanticDecisionRead { Message: not null } => "authored decision-read refusal message",
         _ => null
     };
 }

@@ -95,6 +95,12 @@ internal sealed class AxonQueriesEmitter : IAxonEmitter
                 if (authorization.Length > 0) body.Line(authorization.Replace("@PreAuthorize", "@" + body.Reference("org.springframework.security.access.prepost.PreAuthorize"), StringComparison.Ordinal));
                 body.Line("@" + body.Reference("org.axonframework.messaging.queryhandling.annotation.QueryHandler")).Block($"public {name}.Result handle({name} query)", method =>
                 {
+                    if (!performed && query.Filters.Any(filter => filter.Match is not null))
+                    {
+                        RefuseMatchingFilter(context, query, method);
+                        return;
+                    }
+
                     var predicate = QueryPerformer.Required(context, query) ? string.Empty : shape.Predicate(method);
                     method.Line(performed
                         ? $"var rows = {method.Reference("java.util.List")}.copyOf(performer.perform(query, repository));"
@@ -107,5 +113,14 @@ internal sealed class AxonQueriesEmitter : IAxonEmitter
                 });
             });
         ViewJavaTypes.Add(context, package, name + "Handler", code.Build(), query.Id);
+    }
+
+    static void RefuseMatchingFilter(AxonEmissionContext context, SemanticKeyedQuery query, JavaCodeBuilder method)
+    {
+        const string intent = "apply the modeled matching query filter";
+        const string reason = "Matching query filters (text and membership match conditions) are not translated; the query fails closed instead of returning unfiltered rows.";
+        context.Degradation.Unsupported(AxonRefusalCodes.QueryFilter, query.Id, reason, intent, $"{query.Id}/filters/match");
+        method.UnsupportedIntent(intent, query.Id.ToString(), AxonRefusalCodes.QueryFilter)
+            .Line($"throw new {method.Reference("java.lang.UnsupportedOperationException")}({JavaCodeBuilder.StringLiteral(AxonRefusalCodes.QueryFilter + ": " + reason)});");
     }
 }
