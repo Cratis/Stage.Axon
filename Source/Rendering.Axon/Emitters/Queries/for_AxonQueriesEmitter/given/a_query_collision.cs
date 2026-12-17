@@ -24,7 +24,7 @@ public class a_query_collision : a_view_request
         _package = new ViewJavaTypes(_request.Model.Application, Java.JavaNames.PackageSegment(_request.Model.Application.Name)).Package(located);
     }
 
-    protected void Render(SemanticConcept? concept = null)
+    protected void Render(SemanticConcept? concept = null, (LanguageVersion Language, SemanticVersion Semantic)? versions = null)
     {
         var application = _request.Model.Application;
         application = application with
@@ -32,7 +32,7 @@ public class a_query_collision : a_view_request
             Modules = [.. application.Modules.Select(module => module with { Features = [.. module.Features.Select(Update)] })],
             Concepts = concept is null ? application.Concepts : application.Concepts.Add(concept)
         };
-        _request = _request with { Model = ExecutableSemanticModel.Create(_request.Model.LanguageVersion, _request.Model.SemanticVersion, application) };
+        _request = _request with { Model = ExecutableSemanticModel.Create(versions?.Language ?? _request.Model.LanguageVersion, versions?.Semantic ?? _request.Model.SemanticVersion, application) };
         _context = new(_request, new(_request.Profile));
         new AxonQueriesEmitter().Emit(_context);
     }
