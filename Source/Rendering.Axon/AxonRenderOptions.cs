@@ -24,7 +24,7 @@ public sealed record AxonRenderOptions
     public string? JavaPackage { get; init; }
 
     /// <summary>
-    /// Gets plain-text lines to prefix Java files as comments. Empty preserves existing bytes.
+    /// Gets plain-text lines that Stage prefixes as comments to generated code files (Java and TypeScript). Empty preserves existing bytes.
     /// </summary>
     public ImmutableArray<string> FileHeader { get; init; } = [];
 

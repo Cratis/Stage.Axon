@@ -31,6 +31,7 @@ internal static partial class SemanticSurfaceLedger
         ClassifyScreenplaySix(rows);
         ClassifyStageEleven(rows);
         ClassifyScreenplay632(rows);
+        ClassifyScreenplay711(rows);
         return rows;
     }
 

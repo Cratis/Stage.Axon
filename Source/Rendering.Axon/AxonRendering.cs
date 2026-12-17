@@ -33,9 +33,11 @@ public static class AxonRendering
     /// ESM V42–V60 were reviewed: screens, projection order/set-once, state policies, policy inputs,
     /// row narrowing, agents, caller identity, systems, availability gates, context values, ability invocations,
     /// graph collect, ordered tags and free screens degrade where unsupported.
+    /// ESM V61–V67 were reviewed: matching and membership query filters fail closed (STAGE-AXON-0403); clock mapping sources,
+    /// query tones, authored decision-read refusal messages, data-bound screen titles and screen data filters degrade where unsupported.
     /// Unmeasured pairs plan with a STAGE-AXON-VERSION warning, or a refusal in strict mode.
     /// </summary>
-    public static SemanticVersion NewestAdmittedSemanticVersion => SemanticVersion.V60;
+    public static SemanticVersion NewestAdmittedSemanticVersion => SemanticVersion.V67;
 
     /// <summary>
     /// Determines whether the language and semantic version pair has been measured by Axon.
@@ -49,7 +51,7 @@ public static class AxonRendering
     /// <param name="implementationGaps">The requested implementation-gap policy.</param>
     /// <param name="refusals">The requested artifact-refusal policy.</param>
     /// <param name="strict">Whether unsupported constructs produce errors and refusals instead of warnings.</param>
-    /// <param name="fileHeader">Optional plain-text lines to prefix emitted Java files as comments; none by default.</param>
+    /// <param name="fileHeader">Optional plain-text lines that Stage prefixes as comments to generated code files (Java and TypeScript); none by default.</param>
     /// <remarks>Approximations, such as process-local schedules, render with a warning; in strict mode they refuse unless allowed with <see cref="AllowApproximations"/>.</remarks>
     /// <returns>The immutable Axon profile.</returns>
     public static ArtifactRenderProfile CreateProfile(
@@ -59,7 +61,7 @@ public static class AxonRendering
         ImmutableArray<string> fileHeader = default)
     {
         ImmutableArray<ArtifactRenderInput> inputs = [ArtifactRenderInput.Create(OptionsInput, "1", [.. Encoding.UTF8.GetBytes($"{(int)implementationGaps}:{(int)refusals}")])];
-        if (!fileHeader.IsDefaultOrEmpty) inputs = inputs.Add(FileHeaderInput.Create(fileHeader));
+        if (!fileHeader.IsDefaultOrEmpty) inputs = inputs.Add(ArtifactFileHeader.CreateInput(fileHeader));
         if (strict) inputs = inputs.Add(ArtifactRenderInput.Create(StrictInput, "1", [.. Encoding.UTF8.GetBytes("true")]));
         return ArtifactRenderProfile.Create(
             Target,

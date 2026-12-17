@@ -14,7 +14,7 @@ public class when_declaring_admitted_versions : Specification
 
     void Because() => _newest = AxonRendering.NewestAdmittedSemanticVersion;
 
-    [Fact] void should_declare_v60() => _newest.ShouldEqual(SemanticVersion.V60);
+    [Fact] void should_declare_v67() => _newest.ShouldEqual(SemanticVersion.V67);
 
     [Fact]
     void should_require_review_on_a_screenplay_version_bump() => _newest.ShouldEqual(typeof(SemanticVersion)
