@@ -76,7 +76,6 @@ internal static class AxonAdmission
     static bool ValidInputs(ArtifactRenderProfile profile) =>
         profile.Inputs.Count(input => input.Name == AxonRendering.OptionsInput) == 1 &&
         profile.Inputs.Count(input => input.Name == AxonRendering.StrictInput) <= 1 &&
-        FileHeaderInput.TryRead(profile, out _) &&
         AxonNamesInput.TryRead(profile, out _) &&
         AxonApproximationsInput.TryRead(profile, out _) &&
         TypeScriptClientInput.TryRead(profile, out _) &&
@@ -84,11 +83,11 @@ internal static class AxonAdmission
         profile.Inputs.All(input => input.Name switch
         {
             AxonRendering.OptionsInput => input.Version == "1",
-            FileHeaderInput.Name => true,
             AxonNamesInput.Name => input.Version == "1",
             AxonApproximationsInput.Name => input.Version == "1",
             TypeScriptClientInput.Name => true,
             HttpAuthenticationInput.Name => true,
+            _ when ArtifactFileHeader.IsInput(input) => true,
             _ => ValidStrictInput(input)
         });
 

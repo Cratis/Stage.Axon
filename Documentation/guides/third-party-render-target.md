@@ -142,7 +142,7 @@ Hosts such as the CLI call `AxonRendering.Plan(AxonRenderRequest)` with `AxonRen
 | --- | --- |
 | `ProjectName` | Maven artifactId, used verbatim. Unset keeps the base package plus `-application`. |
 | `JavaPackage` | Java base package and Maven groupId, normalized per segment. Framework package roots and segments that are not valid after normalization are refused with `STAGE-AXON-NAMES`. Unset keeps the model-derived package. |
-| `FileHeader` | Lines placed as `//` comments at the top of Java sources and tests (see the license header below). Empty adds no header. |
+| `FileHeader` | Lines placed as `//` comments at the top of generated Java sources, tests and TypeScript client files (see the license header below). Empty adds no header. |
 | `Strict` | Unsupported constructs become errors and refusals instead of warnings. |
 | `AllowedApproximations` | Approximation codes that strict mode does not refuse. Approximations always render with a warning. |
 | `TypeScriptClient` | Also generates the [TypeScript client](#generated-typescript-client-experimental). Off by default. |
@@ -164,7 +164,7 @@ sh mvnw -B verify
 
 Then pass `target/surefire-reports` to the native-result check. A green Maven run alone does not prove that every modeled specification ran; the manifest correlation detects missing coverage.
 
-Generated Java sources and tests have no license header by default. To supply your own header, use `AxonRendering.CreateProfile(fileHeader: ["Copyright (c) Example", "All rights reserved."])`. Each plain-text line becomes a `//` comment, followed by a blank line. Header lines must be non-null and contain no line breaks or `\u` sequences (Java reads Unicode escapes inside comments). Resources and build files do not receive this optional header; the header is part of the hashed render profile.
+Generated Java sources, tests and TypeScript client files have no license header by default. To supply your own header, use `AxonRendering.CreateProfile(fileHeader: ["Copyright (c) Example", "All rights reserved."])`. Stage Contracts owns the `stage:file-header` profile input. It writes a `//` comment for each line and adds a blank line after the header. Lines must be non-null and single-line, with no control or bidi characters; otherwise, `CreateProfile` throws `InvalidArtifactRenderContract`. If the plan contains a Java artifact and a header line contains `\u`, Stage refuses the plan with `STAGE-HEADER-002` because Java reads Unicode escapes inside comments. A malformed or duplicated header input refuses the plan with `STAGE-HEADER-001`. Resources and build files such as `pom.xml`, properties files and Markdown get no header. The header is part of the hashed render profile.
 
 ### Current profile guarantees
 
