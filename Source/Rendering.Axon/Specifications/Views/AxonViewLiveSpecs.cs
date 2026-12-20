@@ -6,6 +6,7 @@ using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Axon.Emitters;
 using Cratis.Stage.Rendering.Axon.Emitters.Projections;
 using Cratis.Stage.Rendering.Axon.Emitters.Runtime;
+using Cratis.Stage.Rendering.Axon.Emitters.Security;
 using Cratis.Stage.Rendering.Axon.Java;
 using Cratis.Stage.Rendering.Axon.Sdk;
 
@@ -16,8 +17,10 @@ internal static class AxonViewLiveSpecs
     internal static void Emit(AxonEmissionContext context, ViewJavaTypes types, LocatedSemanticSlice located, SemanticKeyedQuery query, LocatedSemanticSlice owner, SemanticReadModel model)
     {
         if (query.Argument is not null || query.KeyParts.Length > 0 || query.Filters.Length > 0 || query.Cardinality != SemanticQueryCardinality.Many || query.Authorization is not null) return;
+        if (SecurityAnnotations.UnsupportedReason(context, query.Authorization, query.Id) is not null) return;
         var projection = owner.Slice.Projections.FirstOrDefault(candidate => candidate.ReadModel == model.Id);
         if (projection is null || !ProjectionHandlerShape.RootOnly(context.Request.Model.Application, projection, model)) return;
+        if (ProjectionHandlerShape.UnsupportedReason(projection, model) is not null) return;
         var given = owner.Slice.Specifications.SelectMany(specification => specification.GivenEvents)
             .FirstOrDefault(fact => ProjectionTransitions.From(projection).Any(from => from.EventContract == fact.EventContract));
         if (given is null) return;

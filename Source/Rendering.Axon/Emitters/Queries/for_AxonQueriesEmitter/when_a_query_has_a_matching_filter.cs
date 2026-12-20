@@ -21,7 +21,7 @@ public class when_a_query_has_a_matching_filter : given.a_query_collision
             Argument = _query.Argument with { Type = text },
             Filters = [new SemanticQueryFilter(filterId, "search", text, default) { Match = match }]
         };
-        Render(versions: (LanguageVersion.V61, SemanticVersion.V61));
+        Render(versions: _request.Model.SemanticVersion.IsAtLeast(SemanticVersion.V61) ? null : (LanguageVersion.V61, SemanticVersion.V61));
     }
 
     [Fact] void should_fail_closed_instead_of_returning_unfiltered_rows() => Code("FindTotalHandler").ShouldContain("throw new UnsupportedOperationException(\"STAGE-AXON-0403");

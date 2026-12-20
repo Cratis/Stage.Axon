@@ -26,6 +26,13 @@ internal sealed class CommandConditions(SemanticCommand command, CommandJavaType
 
     JavaCodeBuilder? _code;
 
+    internal static bool HasUnsupportedOperand(SemanticCondition condition) => condition switch
+    {
+        SemanticLogicalCondition logical => HasUnsupportedOperand(logical.Left) || HasUnsupportedOperand(logical.Right),
+        SemanticComparison comparison => Unsupported(comparison.Left) || Unsupported(comparison.Right),
+        _ => false
+    };
+
     internal string? Render(SemanticCondition condition, JavaCodeBuilder? code) => new CommandConditions(command, types) { _code = code }.Render(condition);
 
     internal string? Render(SemanticCondition condition)
@@ -33,6 +40,8 @@ internal sealed class CommandConditions(SemanticCommand command, CommandJavaType
         if (condition is SemanticLogicalCondition logical) return Logical(logical);
         return condition is SemanticComparison comparison ? Comparison(comparison) : null;
     }
+
+    static bool Unsupported(SemanticConditionOperand operand) => !operand.Arithmetic.IsDefaultOrEmpty || operand.Clock?.AmountFrom is not null;
 
     string? Numeric(string left, string right, SemanticComparisonOperator comparison)
     {
@@ -65,6 +74,7 @@ internal sealed class CommandConditions(SemanticCommand command, CommandJavaType
 
     string? Comparison(SemanticComparison comparison)
     {
+        if (HasUnsupportedOperand(comparison)) return null;
         if (comparison.Left.Read is not null || comparison.Right.Read is not null) return null;
         var type = Property(comparison.Left)?.Type ?? Property(comparison.Right)?.Type;
         if (type?.IsCollection != false) return null;

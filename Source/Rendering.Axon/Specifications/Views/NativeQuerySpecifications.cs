@@ -16,7 +16,7 @@ internal sealed class NativeQuerySpecifications(AxonEmissionContext context, Vie
 {
     internal void Emit()
     {
-        foreach (var spec in located.Slice.Specifications.Where(spec => !context.Specifications.ContainsKey(spec.Id) && Supported(spec)))
+        foreach (var spec in located.Slice.Specifications.Where(spec => !context.Specifications.ContainsKey(spec.Id) && spec.GivenIdentity is null && Supported(spec)))
             if (Plan(spec) is { } plan) Emit(plan);
     }
 
@@ -57,7 +57,7 @@ internal sealed class NativeQuerySpecifications(AxonEmissionContext context, Vie
         var model = located.Slice.ReadModels.SingleOrDefault(candidate => candidate.Id == query.ReadModel);
         var projection = located.Slice.Projections.SingleOrDefault(candidate => candidate.ReadModel == query.ReadModel);
         if (model is null || projection is null) return null;
-        if (!ProjectionHandlerShape.RootOnly(projection) || ProjectionHandlerShape.Scoped(projection)) return null;
+        if (!ProjectionHandlerShape.Renderable(context, types, projection, model) || !ProjectionHandlerShape.RootOnly(projection) || ProjectionHandlerShape.Scoped(projection)) return null;
         return new(model, projection, ProjectionScopeNode.Create(context.Request.Model.Application, types, projection, model, JavaNames.Type(model.Name)));
     }
 
@@ -71,7 +71,7 @@ internal sealed class NativeQuerySpecifications(AxonEmissionContext context, Vie
     }
 
     bool QuerySupported(SemanticKeyedQuery query, SemanticSpecificationQueryResult expected) =>
-        KeySupported(query, expected) && query.Authorization is null && !QueryPerformer.Required(context, query) && query.Filters.IsEmpty && expected.Filters.IsEmpty;
+        KeySupported(query, expected) && query.Argument?.Source is null && query.Where is null && query.Authorization is null && !QueryPerformer.Required(context, query) && query.Filters.IsEmpty && expected.Filters.IsEmpty;
 
     void Emit(QueryPlan plan)
     {

@@ -28,6 +28,18 @@ public class a_view_request : Specification
         return directory!.FullName;
     }
 
+    protected SemanticApplication UpdateSlice(SemanticId id, Func<SemanticSlice, SemanticSlice> update)
+    {
+        var application = _request.Model.Application;
+        return application with { Modules = [.. application.Modules.Select(module => module with { Features = [.. module.Features.Select(UpdateFeature)] })] };
+
+        SemanticFeature UpdateFeature(SemanticFeature feature) => feature with
+        {
+            Features = [.. feature.Features.Select(UpdateFeature)],
+            Slices = [.. feature.Slices.Select(slice => slice.Id == id ? update(slice) : slice)]
+        };
+    }
+
     async Task Establish()
     {
         var model = await SemanticModelLoader.LoadFromPathAsync(Path.Combine(Root(), "Corpus", "axon-samples", "views"), null, "AxonViews");

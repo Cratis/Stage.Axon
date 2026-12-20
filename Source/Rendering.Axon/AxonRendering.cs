@@ -35,9 +35,11 @@ public static class AxonRendering
     /// graph collect, ordered tags and free screens degrade where unsupported.
     /// ESM V61–V67 were reviewed: matching and membership query filters fail closed (STAGE-AXON-0403); clock mapping sources,
     /// query tones, authored decision-read refusal messages, data-bound screen titles and screen data filters degrade where unsupported.
+    /// ESM V68–V85 were reviewed: fixed row predicates and caller-sourced keys deny access, unsupported
+    /// constraints and protected reads block commands, and unrendered behavior is reported.
     /// Unmeasured pairs plan with a STAGE-AXON-VERSION warning, or a refusal in strict mode.
     /// </summary>
-    public static SemanticVersion NewestAdmittedSemanticVersion => SemanticVersion.V67;
+    public static SemanticVersion NewestAdmittedSemanticVersion => SemanticVersion.V85;
 
     /// <summary>
     /// Determines whether the language and semantic version pair has been measured by Axon.

@@ -46,7 +46,7 @@ internal sealed class ReactionSpecificationScenario(AxonEmissionContext context,
             .Line($"{holder}.getContext().setAuthentication({test.Reference("org.springframework.security.authentication.UsernamePasswordAuthenticationToken")}.authenticated(\"system\", null, {test.Reference("java.util.List")}.of(new {test.Reference("org.springframework.security.core.authority.SimpleGrantedAuthority")}(\"ROLE_SYSTEM\"))));");
     }
 
-    bool FixturesSupported() => NoPriorState() && OnlyEventAssertions() && NoRejection() && NoGeneration() && (specification.ThenNoEvents || !specification.ThenEvents.IsEmpty);
+    bool FixturesSupported() => specification.GivenIdentity is null && specification.GivenCaller?.UserName is null && NoPriorState() && OnlyEventAssertions() && NoRejection() && NoGeneration() && (specification.ThenNoEvents || !specification.ThenEvents.IsEmpty);
 
     bool NoPriorState() => specification.GivenEvents.IsEmpty && specification.GivenReadModels.IsEmpty && specification.GivenCaptures.IsEmpty;
 

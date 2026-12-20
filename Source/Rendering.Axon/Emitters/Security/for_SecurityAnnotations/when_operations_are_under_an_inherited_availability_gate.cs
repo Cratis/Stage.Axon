@@ -46,7 +46,9 @@ public class when_operations_are_under_an_inherited_availability_gate : Specific
                 Features = [.. module.Features.Select(Feature)]
             })]
         };
-        var model = ExecutableSemanticModel.Create(LanguageVersion.V53, SemanticVersion.V53, application);
+        var model = loaded.Model.SemanticVersion.IsAtLeast(SemanticVersion.V53)
+            ? ExecutableSemanticModel.Create(loaded.Model.LanguageVersion, loaded.Model.SemanticVersion, application)
+            : ExecutableSemanticModel.Create(LanguageVersion.V53, SemanticVersion.V53, application);
         var request = new ArtifactRenderRequest(model, loaded.Plan, AxonRendering.WithBearerTokens(AxonRendering.CreateProfile()), new(ArtifactRenderScopeKind.Application, application.Id))
         {
             ImplementationRequirements = loaded.ImplementationRequirements,

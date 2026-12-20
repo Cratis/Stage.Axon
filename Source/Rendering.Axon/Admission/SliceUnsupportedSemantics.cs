@@ -53,6 +53,15 @@ internal static class SliceUnsupportedSemantics
         SemanticComparison { Operator: SemanticComparisonOperator.Contains or SemanticComparisonOperator.StartsWith } => "text or membership comparison",
         SemanticKeyedQuery { Tones: not null } => "query tones",
         SemanticDecisionRead { Message: not null } => "authored decision-read refusal message",
+        SemanticConditionOperand { Arithmetic.IsDefaultOrEmpty: false } => "condition arithmetic",
+        SemanticKeyedQuery { Calendar: not null } => "query calendar",
+        SemanticDecisionRead { Stream: not null } => "stream-scoped decision read",
+        SemanticDecisionRead { Reducer: not null } => "reducer decision read",
+        SemanticReadModel { Stream: not null } => "per-stream read model",
+        SemanticProjectionTemplate => "projection template",
+        SemanticIdentityDetailExpression => "identity detail expression",
+        SemanticSpecification { GivenCaller.UserName: not null } => "specification caller user name",
+        SemanticSpecification { GivenIdentity: not null } => "specification audit identity",
         _ => null
     };
 }

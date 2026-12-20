@@ -24,8 +24,8 @@ internal sealed class AxonViewSpecsEmitter : IAxonEmitter
         {
             foreach (var model in located.Slice.ReadModels)
             {
-                var specs = located.Slice.Specifications.Where(specification => !context.Specifications.ContainsKey(specification.Id) && (specification.ThenReadModels.Any(expected => expected.ReadModel == model.Id) || specification.ThenAbsentReadModels.Any(expected => expected.ReadModel == model.Id))).ToArray();
-                if (specs.Length == 0) continue;
+                var specs = located.Slice.Specifications.Where(specification => !context.Specifications.ContainsKey(specification.Id) && specification.GivenIdentity is null && specification.GivenCaller?.UserName is null && (specification.ThenReadModels.Any(expected => expected.ReadModel == model.Id) || specification.ThenAbsentReadModels.Any(expected => expected.ReadModel == model.Id))).ToArray();
+                if (specs.Length == 0 || model.Stream is not null) continue;
                 if (located.Slice.Reducers.Any(reducer => reducer.ReadModel == model.Id))
                 {
                     ReducerViewSpecifications.Emit(context, types, located, model, specs);

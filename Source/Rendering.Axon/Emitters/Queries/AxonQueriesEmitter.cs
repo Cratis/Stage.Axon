@@ -95,6 +95,11 @@ internal sealed class AxonQueriesEmitter : IAxonEmitter
                 if (authorization.Length > 0) body.Line(authorization.Replace("@PreAuthorize", "@" + body.Reference("org.springframework.security.access.prepost.PreAuthorize"), StringComparison.Ordinal));
                 body.Line("@" + body.Reference("org.axonframework.messaging.queryhandling.annotation.QueryHandler")).Block($"public {name}.Result handle({name} query)", method =>
                 {
+                    if (SecurityAnnotations.UnsupportedRowSelection(context, query) is { } reason)
+                    {
+                        method.Line($"throw new {method.Reference("org.springframework.security.access.AccessDeniedException")}({JavaCodeBuilder.StringLiteral(reason)});");
+                        return;
+                    }
                     if (!performed && query.Filters.Any(filter => filter.Match is not null))
                     {
                         RefuseMatchingFilter(context, query, method);
