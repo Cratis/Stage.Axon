@@ -4,6 +4,7 @@
 using Cratis.Screenplay.Semantics;
 using Cratis.Specifications;
 using Cratis.Stage.Rendering.Axon.Emitters.Projections.for_AxonProjectionsEmitter.given;
+using Cratis.Stage.Rendering.Axon.Sdk;
 using Xunit;
 
 namespace Cratis.Stage.Rendering.Axon.Emitters.Queries.for_AxonQueriesEmitter;
@@ -41,6 +42,31 @@ public class when_a_query_cannot_enforce_its_row_selection : a_view_request
         context.Degradation.UnsupportedConstructs.Select(diagnostic => diagnostic.Code).ShouldContain("STAGE-AXON-AUTHORIZATION");
 
         string Code(string suffix) => Text(context.Artifacts.Single(artifact => artifact.RelativePath.EndsWith($"/{name}{suffix}.java", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    void should_deny_a_performed_query_over_a_per_stream_view()
+    {
+        // ESM forbids declarative queries on per-stream views. A performed query reaches the renderer through its implementation requirement.
+        var slice = ScopeSelection.Select(_request).Single(located => located.Slice.Name == "Totals").Slice;
+        var query = slice.PerformedQueries.Single();
+        var keyType = SemanticTypeReference.ForPrimitive(SemanticPrimitiveType.Text);
+        var stream = new SemanticEventStream(SemanticId.Create(SemanticKind.EventStream, "History"), "History", "stream") { StreamIdType = keyType };
+        var source = new SemanticEventSource(SemanticId.Create(SemanticKind.EventSource, "Totals"), "Totals", "aggregate", [stream]) { IdentifierType = keyType };
+        var application = UpdateSlice(slice.Id, current => current with
+        {
+            Queries = [],
+            ReadModels = [current.ReadModels.Single() with { Stream = new(source.Id, stream.Id) }]
+        }) with { EventSources = [source], CommandReadMode = SemanticCommandReadMode.Protected };
+        var model = ExecutableSemanticModel.Create(_request.Model.LanguageVersion, _request.Model.SemanticVersion, application);
+        var context = new AxonEmissionContext(_request with { Model = model }, new(_request.Profile));
+        new AxonQueriesEmitter().Emit(context);
+
+        Code("Endpoint").ShouldContain("@PreAuthorize(\"denyAll()\")");
+        Code("Handler").ShouldContain("throw new AccessDeniedException");
+        context.Degradation.UnsupportedConstructs.Where(diagnostic => diagnostic.Artifact == query.Id).Select(diagnostic => diagnostic.Code).ShouldContain("STAGE-AXON-AUTHORIZATION");
+
+        string Code(string suffix) => Text(context.Artifacts.Single(artifact => artifact.RelativePath.EndsWith($"/{query.Name}{suffix}.java", StringComparison.Ordinal)));
     }
 
     static SemanticKeyedQuery SelectRows(SemanticKeyedQuery query, string selection) => selection switch
