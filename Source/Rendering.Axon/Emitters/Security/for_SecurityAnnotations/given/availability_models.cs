@@ -36,7 +36,9 @@ internal static class availability_models
                 Features = [.. module.Features.Select(Feature)]
             })]
         };
-        var model = ExecutableSemanticModel.Create(LanguageVersion.V56, SemanticVersion.V56, application);
+        var model = loaded.Model.SemanticVersion.IsAtLeast(SemanticVersion.V56)
+            ? ExecutableSemanticModel.Create(loaded.Model.LanguageVersion, loaded.Model.SemanticVersion, application)
+            : ExecutableSemanticModel.Create(LanguageVersion.V56, SemanticVersion.V56, application);
         return new(model, SemanticExecutionPlan.Compile(model).Plan!, AxonRendering.WithBearerTokens(AxonRendering.CreateProfile()), new(ArtifactRenderScopeKind.Application, application.Id))
         {
             ImplementationRequirements = loaded.ImplementationRequirements,

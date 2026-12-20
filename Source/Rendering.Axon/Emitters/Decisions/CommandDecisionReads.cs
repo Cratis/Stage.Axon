@@ -33,6 +33,7 @@ internal sealed class CommandDecisionReads(AxonEmissionContext context, Semantic
 
     PreparedDecisionRead? PrepareRead(SemanticDecisionRead read, int index)
     {
+        if (read.Stream is not null || read.Reducer is not null) return null;
         if (read.Presence != SemanticDecisionReadPresence.Required || source!.Input?.Id != read.Key) return null;
         var projections = ScopeSelection.Locate(context.Request.Model.Application).SelectMany(slice => slice.Slice.Projections)
             .Where(projection => projection.ReadModel == read.ReadModel).ToArray();

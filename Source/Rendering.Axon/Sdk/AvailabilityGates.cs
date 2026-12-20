@@ -32,7 +32,9 @@ internal static class AvailabilityGates
     /// <param name="owner">The operation id.</param>
     /// <returns>True when gated.</returns>
     internal static bool IsGated(ArtifactRenderRequest request, SemanticId owner) =>
-        ScopeSelection.Select(request).Any(located => Gated(request, located).Contains(owner));
+        ScopeSelection.Select(request).Any(located => Gated(request, located).Contains(owner)) ||
+        ScopeSelection.Locate(request.Model.Application).Any(located => located.HasAvailabilityGate &&
+            !located.Slice.PerformedQueries.IsDefaultOrEmpty && located.Slice.PerformedQueries.Any(query => query.Id == owner));
 
     static IEnumerable<(SemanticId Id, ImmutableArray<SemanticAvailabilityRequirement> Available)> DeclaredOperations(LocatedSemanticSlice located) =>
         located.Slice.Commands.Select(command => (command.Id, command.Available))

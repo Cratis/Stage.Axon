@@ -163,6 +163,7 @@ internal sealed class CommandHandlerEmitter(AxonEmissionContext context, Located
     {
         if (ConstraintCoverage.CommandRequiresUnsupportedConstraint(context, command)) return Unsupported(body, AxonRefusalCodes.Constraint, "enforce or release modeled uniqueness in the append unit of work");
         if (new CommandDecisionReads(context, command, source).Prepare() is null) return Unsupported(body, AxonRefusalCodes.ProtectedReads, "check modeled decision reads before changing state");
+        if (command.Requirements.Any(requirement => CommandConditions.HasUnsupportedOperand(requirement.Condition))) return Unsupported(body, AxonRefusalCodes.UnsupportedSemantics, "evaluate a command requirement with condition arithmetic or a dynamic clock offset");
         if (MissingSource) return Unsupported(body, AxonRefusalCodes.CommandMapping, "resolve the command's primary event-source identity");
         return command.Handler is not null || response.Value is not null || Unsupported(body, AxonRefusalCodes.CommandMapping, "compute the complete modeled command response");
     }

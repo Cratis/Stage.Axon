@@ -29,6 +29,11 @@ internal static class ApplicationUnsupportedSemantics
         if (application.TimeZone is { } zone) yield return AxonUnsupportedSemantics.Decision(package, application.Id, $"{application.Id}/unsupported/time zone", $"application time zone {zone.Id}");
         if (!application.ContextMembers.IsDefaultOrEmpty) yield return AxonUnsupportedSemantics.Decision(package, application.Id, $"{application.Id}/unsupported/context members", "application context members");
 
+        if (!application.Rehearsals.IsDefaultOrEmpty) yield return AxonUnsupportedSemantics.Decision(package, application.Id, $"{application.Id}/unsupported/rehearsals", "rehearsals");
+        if (!application.Roles.IsDefaultOrEmpty) yield return AxonUnsupportedSemantics.Decision(package, application.Id, $"{application.Id}/unsupported/roles", "role declarations");
+        if (!application.Groups.IsDefaultOrEmpty) yield return AxonUnsupportedSemantics.Decision(package, application.Id, $"{application.Id}/unsupported/groups", "group declarations");
+        if (application.Identity is not null) yield return AxonUnsupportedSemantics.Decision(package, application.Id, $"{application.Id}/unsupported/identity", "identity details");
+
         foreach (var (label, items) in groups)
         {
             foreach (var item in AxonBehaviorAdmission.Items(items))

@@ -76,6 +76,11 @@ internal sealed class AxonProjectionsEmitter : IAxonEmitter
                 context.Degradation.Unsupported(AxonRefusalCodes.Reduction, located.Slice.Id, admission.Blocked ?? "The reducer read model is outside its slice.");
                 continue;
             }
+            if (model.Stream is not null)
+            {
+                context.Degradation.Unsupported(AxonRefusalCodes.Reduction, model.Id, "Per-stream read models are not rendered; no events are reduced.");
+                continue;
+            }
             new ReducerProjection(context, types).Emit(located, model, reducer, admission);
         }
     }
@@ -90,7 +95,8 @@ internal sealed class AxonProjectionsEmitter : IAxonEmitter
 
     static void EmitProjector(AxonEmissionContext context, ViewJavaTypes types, string package, SemanticProjection projection, SemanticReadModel model)
     {
-        if (ProjectionHandlerShape.RootOnly(context.Request.Model.Application, projection, model))
+        var unsupported = ProjectionHandlerShape.UnsupportedReason(projection, model);
+        if (unsupported is null && ProjectionHandlerShape.RootOnly(context.Request.Model.Application, projection, model))
         {
             new RootProjectionEmitter(context, types, package, projection, model).Emit();
             return;
@@ -100,7 +106,7 @@ internal sealed class AxonProjectionsEmitter : IAxonEmitter
             new ScopedProjectionEmitter(context, types, package, projection, model).Emit();
             return;
         }
-        const string reason = "The projection uses scoped state (every, children, nested scopes, joins, join removals or parented removals) whose scope or key cannot be resolved to a stored row; the read model stays empty.";
+        var reason = unsupported ?? "The projection uses scoped state (every, children, nested scopes, joins, join removals or parented removals) whose scope or key cannot be resolved to a stored row; the read model stays empty.";
         const string intent = "project scoped read-model state";
         var path = projection.Id.ToString();
         context.Degradation.Unsupported(AxonRefusalCodes.ScopedProjection, projection.Id, reason, intent, path);
