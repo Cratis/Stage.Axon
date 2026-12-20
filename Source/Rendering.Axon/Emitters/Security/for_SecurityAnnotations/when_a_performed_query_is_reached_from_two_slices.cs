@@ -36,7 +36,8 @@ public class when_a_performed_query_is_reached_from_two_slices : Specification
             Id = SemanticId.Create(SemanticKind.Slice, "Accounts.Registry.OtherActive"),
             Name = "OtherActive",
             ReadModels = [otherModel],
-            Projections = []
+            Projections = [],
+            PerformedQueries = []
         };
         application = application with { Modules = [module with { Features = [feature with { Slices = [.. feature.Slices, other] }] }] };
         var model = ExecutableSemanticModel.Create(loaded.Model.LanguageVersion, loaded.Model.SemanticVersion, application);
@@ -50,6 +51,7 @@ public class when_a_performed_query_is_reached_from_two_slices : Specification
         _queries.Length.ShouldEqual(2);
         foreach (var query in _queries)
         {
+            active.PerformedQueries.Select(performed => performed.Id).ShouldContain(query.Source.SemanticId);
             ScopeSelection.Select(request).Count(slice => QueryPerformer.Queries(_context, slice).Any(candidate => candidate.Id == query.Source.SemanticId)).ShouldEqual(2);
         }
     }

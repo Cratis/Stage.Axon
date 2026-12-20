@@ -23,7 +23,14 @@ internal static class ProjectionHandlerShape
 
     /// <summary>Whether the projection renders as a typed-repository projector: a root-only projection or a scoped projection whose scopes and keys all resolve.</summary>
     internal static bool Renderable(AxonEmissionContext context, ViewJavaTypes types, SemanticProjection projection, SemanticReadModel model) =>
-        RootOnly(context.Request.Model.Application, projection, model) || ScopedProjectionEmitter.Supports(context, types, projection, model);
+        UnsupportedReason(projection, model) is null &&
+        (RootOnly(context.Request.Model.Application, projection, model) || ScopedProjectionEmitter.Supports(context, types, projection, model));
+
+    internal static string? UnsupportedReason(SemanticProjection projection, SemanticReadModel model)
+    {
+        if (model.Stream is not null) return "Per-stream read models are not rendered; no events are projected.";
+        return projection.Scope?.From.Any(from => from.UpdateOnly) == true ? "Update-only projection handlers are not rendered; no events are projected." : null;
+    }
 
     internal static string Arguments(SemanticProjection projection, ProjectionUpdates updates, string emitter = "null") =>
         (Scoped(projection) ? ", null" : string.Empty) + (updates.Enabled ? ", " + emitter : string.Empty);

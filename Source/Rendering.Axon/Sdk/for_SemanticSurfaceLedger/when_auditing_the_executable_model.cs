@@ -41,7 +41,7 @@ public class when_auditing_the_executable_model : Specification
     [Fact]
     void should_audit_a_non_vacuous_surface()
     {
-        Assert.Equal(1197, _members.Count);
+        Assert.Equal(1291, _members.Count);
         Assert.Equal(_members.Count, SemanticSurfaceLedger.Entries.Count);
     }
 

@@ -13,7 +13,7 @@ internal sealed class DecisionProjectionEvents(AxonEmissionContext context, Comm
     {
         if (projection.Target != SemanticProjectionTargetKind.ReadModel || projection.Scope is not { } scope) return null;
         if (!SingleLevel(scope)) return null;
-        if (scope.From.IsEmpty || scope.From.Any(from => !Enrolled(from.EventContract, from.Key, from.ParentKey))) return null;
+        if (scope.From.IsEmpty || scope.From.Any(from => from.UpdateOnly || !Enrolled(from.EventContract, from.Key, from.ParentKey))) return null;
         if (scope.Removals.Any(removal => !Enrolled(removal.EventContract, removal.Key, removal.ParentKey))) return null;
         var creates = scope.From.Select(from => from.EventContract).Distinct().ToArray();
         var removes = scope.Removals.Select(removal => removal.EventContract).Distinct().ToArray();
